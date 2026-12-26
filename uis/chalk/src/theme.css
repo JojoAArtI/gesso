@@ -1,0 +1,39 @@
+@import "@fontsource-variable/instrument-sans/wdth.css";
+
+:root {
+  --ground: #f5f7f5;
+  --raised: #ffffff;
+  --ink: #1c2826;
+  --soft: #586662;
+  --line: #d9e0dc;
+  --press: #e6ebe8;
+  --stroke: #2b5c8a;
+  --edge: 0 0 0 1px #1c282614;
+}
+:root.dark {
+  --ground: #26312f;
+  --raised: #2f3c39;
+  --ink: #eef2ef;
+  --soft: #a9b7b2;
+  --line: #3e4c48;
+  --press: #384643;
+  --stroke: #86b6dc;
+  --edge: 0 0 0 1px #00000040;
+}
+* { box-sizing: border-box; }
+html, body, #app { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+body {
+  color: var(--ink);
+  font: 400 14px/1.35 "Instrument Sans Variable", "Segoe UI Variable", "Segoe UI", sans-serif;
+  font-synthesis: none;
+  user-select: none;
+  cursor: default;
+}
+button, input, textarea { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; }
+button { text-align: left; }
+img { display: block; -webkit-user-drag: none; }
+svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible { outline: 2px solid var(--stroke); outline-offset: 1px; }
+.num { font-variant-numeric: tabular-nums; }
+.clip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

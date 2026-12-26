@@ -1,0 +1,12 @@
+{
+  "name": "@gesso/manager",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": { "build": "vite build" },
+  "dependencies": {
+    "@fontsource-variable/instrument-sans": "^5.2.0",
+    "@gesso/sdk": "*",
+    "preact": "^10.27.0"
+  }
+}

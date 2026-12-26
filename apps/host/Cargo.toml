@@ -1,0 +1,23 @@
+[package]
+name = "gesso"
+description = "A new face for Windows. Pick one, or make your own."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+gesso-api.workspace = true
+gesso-core.workspace = true
+rust-embed = { version = "8", features = ["include-exclude"] }
+serde_json.workspace = true
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+ureq = "3"
+
+[target.'cfg(windows)'.dependencies]
+gesso-win.workspace = true

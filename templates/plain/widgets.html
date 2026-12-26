@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Widgets</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  main { height: 100%; display: grid; align-content: center; padding: 0 20px; border-radius: 12px; background: var(--back); }
+  strong { font-size: 22px; }
+</style>
+
+<main>
+  <strong id="date"></strong>
+  <span id="load"></span>
+</main>
+
+<script type="module">
+  const theme = (info) => document.documentElement.classList.toggle("dark", info.dark);
+  gesso.on("info.changed", theme);
+  theme(await gesso.system.info());
+
+  async function tick() {
+    document.querySelector("#date").textContent =
+      new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+    const { cpuPercent, memoryPercent } = await gesso.system.metrics();
+    document.querySelector("#load").textContent = `Processor ${cpuPercent}%, memory ${memoryPercent}%`;
+  }
+  tick();
+  setInterval(tick, 2000);
+</script>

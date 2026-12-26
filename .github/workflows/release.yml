@@ -1,0 +1,51 @@
+name: Release
+# Push a tag like v0.1.0. This makes a draft: check it on a real PC, then publish.
+on:
+  push: { tags: ["v*"] }
+permissions: { contents: read }
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx tauri build
+        working-directory: apps/host
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer
+          path: target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+
+  gesso-ui:
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, name: gesso-ui-windows.exe, file: gesso-ui.exe }
+          - { os: ubuntu-latest, name: gesso-ui-linux, file: gesso-ui }
+          - { os: macos-latest, name: gesso-ui-mac, file: gesso-ui }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo build --release -p gesso-cli
+      - run: cp target/release/${{ matrix.file }} ${{ matrix.name }}
+        shell: bash
+      - uses: actions/upload-artifact@v7
+        with: { name: "${{ matrix.name }}", path: "${{ matrix.name }}", if-no-files-found: error }
+
+  draft:
+    needs: [installer, gesso-ui]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { path: files, merge-multiple: true }
+      - run: cd files && sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - run: gh release create "$TAG" files/* --repo "$REPO" --draft --generate-notes --title "Gesso $TAG"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}

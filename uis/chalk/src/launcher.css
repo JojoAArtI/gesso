@@ -1,0 +1,23 @@
+.launcher {
+  height: 100%; display: flex; flex-direction: column; border-radius: 18px; overflow: hidden;
+  background: var(--ground); box-shadow: inset var(--edge);
+}
+.launcher input {
+  height: 78px; padding: 0 26px; flex: none; outline: none; user-select: text;
+  font-size: 29px; font-weight: 500; font-stretch: 86%; letter-spacing: -0.01em; caret-color: var(--stroke);
+}
+.launcher input::placeholder { color: var(--soft); opacity: 0.75; }
+.often { flex: 1; padding: 0 18px 18px; display: grid; grid-template-columns: repeat(5, 1fr); align-content: start; gap: 4px; }
+.often button { display: grid; justify-items: center; align-content: center; gap: 9px; height: 116px; border-radius: 13px; padding: 0 8px; }
+.often img { width: 44px; height: 44px; }
+.often span { max-width: 100%; }
+.found { flex: 1; overflow: auto; padding: 0 12px 12px; scrollbar-width: thin; }
+.found .hit { display: flex; align-items: center; height: 52px; border-radius: 12px; }
+.found .open { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 14px; padding: 0 14px; font-size: 16px; }
+.found img { width: 32px; height: 32px; }
+.found .pin { height: 32px; padding: 0 12px; margin-right: 10px; border-radius: 8px; color: var(--soft); display: none; }
+.found .pin:hover { background: var(--ground); color: var(--ink); }
+.found .on .pin { display: block; }
+.on { background: var(--press); }
+.on .open { font-weight: 600; }
+.none { padding: 6px 26px; color: var(--soft); font-size: 16px; }

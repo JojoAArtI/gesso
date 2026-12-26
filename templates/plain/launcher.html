@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Launcher</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  main { height: 100%; display: flex; flex-direction: column; border-radius: 12px; background: var(--back); }
+  input { padding: 18px 20px; font-size: 20px; outline: none; }
+  #apps { flex: 1; overflow: auto; padding: 0 8px 8px; }
+  #apps button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px; border-radius: 8px; }
+</style>
+
+<main>
+  <input id="search" placeholder="Search apps" autofocus>
+  <div id="apps"></div>
+</main>
+
+<script type="module">
+  const theme = (info) => document.documentElement.classList.toggle("dark", info.dark);
+  gesso.on("info.changed", theme);
+  theme(await gesso.system.info());
+
+  const input = document.querySelector("#search");
+  const list = document.querySelector("#apps");
+  const close = () => gesso.surface.close({ name: "launcher" });
+
+  async function search() {
+    const query = input.value;
+    const apps = await gesso.apps.search({ query, limit: 20 });
+    if (query !== input.value) return; // typed more while we waited
+    list.replaceChildren(...apps.map((app, i) => {
+      const button = document.createElement("button");
+      const icon = new Image();
+      icon.src = app.icon ?? "";
+      icon.alt = "";
+      button.append(icon, app.name);
+      button.classList.toggle("on", i === 0);
+      button.onclick = () => { gesso.apps.launch({ id: app.id }); close(); };
+      return button;
+    }));
+  }
+  input.oninput = search;
+  onkeydown = (e) => {
+    if (e.key === "Escape") close();
+    if (e.key === "Enter") list.querySelector("button")?.click();
+  };
+  gesso.on("surface.changed", ({ surface, visible }) => {
+    if (surface !== "launcher" || !visible) return;
+    input.value = "";
+    input.focus();
+    search();
+  });
+  search();
+</script>

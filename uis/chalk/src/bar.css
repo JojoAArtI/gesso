@@ -1,0 +1,56 @@
+.bar {
+  position: absolute; inset: auto 0 0 0; height: 52px; padding: 0 8px;
+  display: flex; align-items: center; gap: 4px;
+  background: var(--ground); box-shadow: 0 -1px 0 var(--line);
+}
+.bar button { border-radius: 9px; }
+.bar button:hover { background: var(--press); }
+.mark { width: 44px; height: 40px; display: grid; place-items: center; color: var(--stroke); }
+.apps { display: flex; gap: 4px; min-width: 0; flex: 1; overflow: hidden; }
+
+.app {
+  --paint: hsl(var(--pigment, 170 8%) 44%);
+  position: relative; height: 40px; min-width: 40px; padding: 0 7px; flex: none;
+  display: flex; align-items: center; gap: 9px;
+}
+.dark .app { --paint: hsl(var(--pigment, 170 8%) 66%); }
+.app img, .app .blank { width: 26px; height: 26px; flex: none; }
+.blank { border-radius: 7px; background: var(--line); display: grid; place-items: center; font-weight: 600; }
+/* One short stroke per open window. */
+.strokes { position: absolute; left: 0; right: 0; bottom: 1px; display: flex; justify-content: center; gap: 3px; }
+.strokes i { width: 7px; height: 3px; border-radius: 2px; background: var(--paint); }
+
+/* The app you're in is a long stroke of its own colour, with room for its title. */
+.bar .app.active {
+  flex: 0 1 auto; max-width: 270px; min-width: 40px; padding-right: 15px;
+  background: color-mix(in oklab, var(--paint) 24%, var(--ground));
+  border-radius: 9px 15px 10px 17px;
+}
+.app.active .strokes { display: none; }
+.app .title { font-stretch: 88%; font-weight: 550; animation: lay 180ms ease-out; }
+@keyframes lay { from { opacity: 0; clip-path: inset(0 100% 0 0); } }
+
+.status { height: 40px; padding: 0 10px; display: flex; align-items: center; gap: 10px; }
+.clock { height: 40px; padding: 0 11px; display: grid; align-content: center; justify-items: end; line-height: 1.2; }
+.clock b { font-weight: 600; }
+.clock span { color: var(--soft); font-size: 12px; }
+
+.menu {
+  position: absolute; bottom: 60px; padding: 6px; border-radius: 13px;
+  background: var(--raised); box-shadow: var(--edge), 0 6px 20px #1c282629;
+}
+.menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 0 10px; border-radius: 8px; }
+.menu button:hover { background: var(--press); }
+.menu hr { border: 0; height: 1px; margin: 6px 10px; background: var(--line); }
+.menu .row { display: flex; }
+.menu .row > :first-child { flex: 1; min-width: 0; }
+.menu .row .shut { width: 34px; flex: none; justify-content: center; padding: 0; color: var(--soft); }
+.menu .now { font-weight: 600; }
+.panel .sound { display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 0; }
+.panel .sound button { width: 40px; flex: none; justify-content: center; padding: 0; }
+.panel .sound span { width: 26px; text-align: right; }
+.panel input { flex: 1; min-width: 0; height: 20px; accent-color: var(--stroke); }
+.panel .detail { margin-left: auto; color: var(--soft); }
+.panel .power { display: grid; grid-template-columns: repeat(4, auto); gap: 2px; }
+.panel .power button { justify-content: center; padding: 0 4px; white-space: nowrap; }
+.panel .power .sure { background: #c8452f; color: #fff; }

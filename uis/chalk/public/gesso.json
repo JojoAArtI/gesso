@@ -1,0 +1,18 @@
+{
+  "$schema": "https://raw.githubusercontent.com/JojoAArtI/gesso/main/schemas/gesso.schema.json",
+  "id": "chalk",
+  "name": "Chalk",
+  "version": "0.1.0",
+  "api": 1,
+  "author": "Gesso",
+  "description": "A plain white ground. Your apps bring the colour.",
+  "surfaces": {
+    "bar": { "entry": "bar.html", "height": 52, "anchor": "bottom" },
+    "launcher": { "entry": "launcher.html", "width": 620, "height": 470, "anchor": "bottom", "margin": 16 },
+    "widgets": { "entry": "widgets.html", "width": 300, "height": 640, "anchor": "top-right", "margin": 24 }
+  },
+  "permissions": [
+    "windows:read", "windows:control", "apps:read", "apps:launch", "taskbar:pin", "tray",
+    "system:read", "system:control", "system:power"
+  ]
+}

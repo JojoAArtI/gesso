@@ -1,0 +1,15 @@
+{
+  "$schema": "https://raw.githubusercontent.com/JojoAArtI/gesso/main/schemas/gesso.schema.json",
+  "id": "plain",
+  "name": "Plain",
+  "version": "0.1.0",
+  "api": 1,
+  "author": "Gesso",
+  "description": "A tiny starting point: three HTML files and nothing to build.",
+  "surfaces": {
+    "bar": { "entry": "bar.html", "height": 40, "anchor": "top" },
+    "launcher": { "entry": "launcher.html", "width": 520, "height": 420, "anchor": "center" },
+    "widgets": { "entry": "widgets.html", "width": 330, "height": 110, "anchor": "bottom-left", "margin": 24 }
+  },
+  "permissions": ["windows:read", "windows:control", "apps:read", "apps:launch", "system:read"]
+}

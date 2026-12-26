@@ -1,0 +1,7 @@
+/target
+node_modules
+dist
+*.gesso.zip
+.DS_Store
+Thumbs.db
+apps/host/gen

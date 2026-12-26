@@ -1,0 +1,40 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - uses: Swatinem/rust-cache@v2
+      - run: npm ci
+      - run: npm run build
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - name: See a real Windows
+        run: cargo run -p gesso-win --example inspect
+
+  uis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - run: cargo test
+      - run: cargo build -p gesso-cli
+      - run: target/debug/gesso-ui check-registry community/registry.json
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - run: npm run test:ui

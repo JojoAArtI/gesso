@@ -1,0 +1,50 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Gesso preview</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { background: linear-gradient(180deg, #b9c9c6 0%, #d8d6c4 58%, #8fa08d 58.2%, #5f7567 100%); }
+  body.dark { background: linear-gradient(180deg, #1d2b36 0%, #40505a 58%, #26352f 58.2%, #16211d 100%); }
+  iframe { position: absolute; border: 0; background: transparent; color-scheme: normal; }
+  iframe[hidden] { display: none; }
+  #tools { position: absolute; top: 12px; left: 12px; font: 13px system-ui, sans-serif; display: flex; gap: 6px; }
+  #tools button { font: inherit; padding: 5px 10px; border: 0; border-radius: 6px; background: #ffffffb8; color: #222; cursor: pointer; }
+</style>
+<div id="tools">
+  <button id="launcher">Launcher (Alt+Space)</button>
+  <button id="dark">Light / dark</button>
+</div>
+<script>
+  const frames = {};
+  const post = (path) => fetch(path, { method: "POST" });
+  const order = { widgets: 1, bar: 2, launcher: 3 };
+  async function draw() {
+    const list = await (await fetch(`/__gesso/layout?w=${innerWidth}&h=${innerHeight}`)).json();
+    for (const s of list) {
+      let f = frames[s.name];
+      if (!f) {
+        f = frames[s.name] = document.createElement("iframe");
+        f.name = s.name;
+        f.src = `${s.src}?surface=${s.name}`;
+        f.style.zIndex = order[s.name];
+        document.body.append(f);
+      }
+      const opening = f.hidden && s.open;
+      f.hidden = !s.open;
+      Object.assign(f.style, { left: s.x + "px", top: s.y + "px", width: s.width + "px", height: s.height + "px" });
+      // Keep the preview's own buttons clear of a bar along the top.
+      if (s.name === "bar") document.querySelector("#tools").style.top = (s.y === 0 ? s.height : 0) + 12 + "px";
+      if (opening && s.name === "launcher") requestAnimationFrame(() => f.contentWindow.focus());
+    }
+  }
+  new EventSource("/__gesso/stage").onmessage = draw;
+  addEventListener("resize", draw);
+  document.querySelector("#launcher").onclick = () => post("/__gesso/launcher");
+  addEventListener("keydown", (e) => { if (e.altKey && e.code === "Space") { e.preventDefault(); post("/__gesso/launcher"); } });
+  let dark = false;
+  const showDark = () => document.body.classList.toggle("dark", dark);
+  document.querySelector("#dark").onclick = () => { dark = !dark; showDark(); post(`/__gesso/dark?${dark ? "on" : "off"}`); };
+  fetch("/__gesso/call?surface=bar", { method: "POST", body: '{"method":"system.info"}' })
+    .then((r) => r.json()).then((r) => { dark = r.result.dark; showDark(); });
+  draw();
+</script>

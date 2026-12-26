@@ -1,0 +1,10 @@
+/* The page itself is see-through, so round your corners on <main>, not on <body>.
+   Colours come from the Windows light or dark setting. See theme() in each page. */
+:root { --back: #e9edf2; --front: #18212b; --hover: #d3dbe5; }
+:root.dark { --back: #1b2530; --front: #e6ecf2; --hover: #2d3b4a; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; color: var(--front); }
+body { font: 14px/1.4 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; user-select: none; }
+button, input { font: inherit; color: inherit; background: none; border: 0; }
+button:hover, button.on { background: var(--hover); }
+img { width: 20px; height: 20px; }

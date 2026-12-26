@@ -1,0 +1,21 @@
+{
+  "name": "gesso",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "uis/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w uis/chalk && npm run build -w uis/manager",
+    "check": "tsc --noEmit -p uis/chalk && tsc --noEmit -p uis/manager",
+    "play": "npm run build -w uis/chalk && cargo run -q -p gesso-cli -- play uis/chalk/dist",
+    "play:plain": "cargo run -q -p gesso-cli -- play templates/plain",
+    "test:ui": "node tests/ui.mjs"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "typescript": "^7.1.0",
+    "vite": "^8.4.0"
+  }
+}
