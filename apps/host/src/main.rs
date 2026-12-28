@@ -51,6 +51,7 @@ fn backend() -> Arc<dyn Backend> {
             HostEvent::ToggleLauncher => host.toggle_launcher(),
             HostEvent::OpenManager => host.show_manager(),
             HostEvent::Fullscreen(on) => host.set_fullscreen(on),
+            HostEvent::ExplorerRestarted => host.explorer_restarted(),
         }
     })
 }

@@ -176,6 +176,16 @@ impl AppHost {
                         me.set_open(name, false);
                     }
                 }
+                WindowEvent::Moved(_) if name == SurfaceName::Bar => {
+                    // After a moment, so that two programs fighting over a spot can't spin.
+                    let me = me.me.clone();
+                    std::thread::spawn(move || {
+                        std::thread::sleep(Duration::from_millis(50));
+                        if let Some(me) = me.upgrade() {
+                            me.on_main(|me| me.hold_bar());
+                        }
+                    });
+                }
                 WindowEvent::ScaleFactorChanged { .. } => me.on_main(move |me| me.place(name)),
                 _ => {}
             }
@@ -199,6 +209,39 @@ impl AppHost {
         let position = monitor.position().to_logical::<f64>(scale);
         let size = monitor.size().to_logical::<f64>(scale);
         Some((Rect { x: position.x, y: position.y, width: size.width, height: size.height }, scale))
+    }
+
+    /// Where a surface belongs right now, in logical pixels, and the screen's scale.
+    fn spot(&self, name: SurfaceName) -> Option<(Rect, f64)> {
+        let manifest = self.shell.manifest();
+        let (screen, scale) = self.screen()?;
+        let height = self.heights.lock().unwrap().get(&name).copied();
+        let bar = &manifest.surfaces[&SurfaceName::Bar];
+        Some((layout::place(name, manifest.surfaces.get(&name)?, bar, screen, height), scale))
+    }
+
+    /// Reserving the bar's strip makes Windows push every window out of it, our bar included.
+    /// Put it back when that happens.
+    fn hold_bar(&self) {
+        let (Some(window), Some((r, scale))) = (self.window(SurfaceName::Bar), self.spot(SurfaceName::Bar))
+        else {
+            return;
+        };
+        let want = LogicalPosition::new(r.x, r.y).to_physical::<i32>(scale);
+        if window.outer_position().is_ok_and(|at| at != want) {
+            let _ = window.set_position(want);
+        }
+    }
+
+    /// Explorer restarted and forgot which strip of the screen is ours.
+    #[cfg(windows)]
+    pub fn explorer_restarted(&self) {
+        self.on_main(|me| {
+            if let Some(Ok(hwnd)) = me.window(SurfaceName::Bar).map(|w| w.hwnd()) {
+                gesso_win::taskbar::release(hwnd.0 as isize);
+            }
+            me.place(SurfaceName::Bar);
+        });
     }
 
     /// Put a surface where its manifest says, on the main screen.

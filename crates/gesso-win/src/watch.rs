@@ -23,6 +23,8 @@ pub enum HostEvent {
     OpenManager,
     /// A full-screen app started or stopped covering the main screen.
     Fullscreen(bool),
+    /// Explorer started again, with a new taskbar and no memory of ours.
+    ExplorerRestarted,
 }
 
 const LAUNCHER: i32 = 1;
@@ -37,6 +39,8 @@ struct Context {
     signals: Sender<Signal>,
     on_event: Box<dyn Fn(HostEvent) + Send + Sync>,
     fullscreen: bool,
+    /// The message Explorer sends every window when it starts.
+    taskbar_created: u32,
 }
 
 thread_local!(static CONTEXT: RefCell<Option<Context>> = const { RefCell::new(None) });
@@ -111,7 +115,8 @@ unsafe fn listen(
             Some(instance),
             None,
         )?;
-        CONTEXT.set(Some(Context { window, signals, on_event, fullscreen: false }));
+        let taskbar_created = RegisterWindowMessageW(w!("TaskbarCreated"));
+        CONTEXT.set(Some(Context { window, signals, on_event, fullscreen: false, taskbar_created }));
 
         for (id, keys, key, name) in [
             (LAUNCHER, MOD_ALT, VK_SPACE, "Alt+Space"),
@@ -230,7 +235,14 @@ unsafe extern "system" fn on_message(hwnd: HWND, message: u32, w: WPARAM, l: LPA
             PENDING.with_borrow_mut(|p| p[w.0] = false);
             signal(if w.0 == WINDOWS_TIMER { Signal::Windows } else { Signal::Apps });
         }
-        _ => return unsafe { DefWindowProcW(hwnd, message, w, l) },
+        _ => {
+            // Messages also arrive while the window is being made, before there is a context.
+            let explorer = CONTEXT.with_borrow(|c| c.as_ref().is_some_and(|c| c.taskbar_created == message));
+            if !explorer {
+                return unsafe { DefWindowProcW(hwnd, message, w, l) };
+            }
+            tell(HostEvent::ExplorerRestarted);
+        }
     }
     LRESULT(0)
 }

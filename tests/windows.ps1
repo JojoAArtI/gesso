@@ -15,7 +15,8 @@ public static class Win {
   [DllImport("user32")] static extern bool EnumWindows(Each f, IntPtr l);
   [DllImport("user32", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [DllImport("user32", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
-  [DllImport("user32", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
+  [DllImport("user32", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
+  public static IntPtr Class(string c) { return FindWindow(c, null); }
   [DllImport("user32")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32")] public static extern IntPtr GetForegroundWindow();
@@ -26,6 +27,8 @@ public static class Win {
   [DllImport("user32")] static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
   [DllImport("shell32")] static extern IntPtr SHAppBarMessage(uint m, ref APPBARDATA d);
   public static bool AutoHide() { var d = new APPBARDATA(); d.cbSize = Marshal.SizeOf(d); return ((long)SHAppBarMessage(4, ref d) & 1) != 0; }
+  // PowerShell turns a null string into an empty one, so FindWindow can't look for a title alone.
+  public static IntPtr Titled(string t) { var f = IntPtr.Zero; EnumWindows((h, l) => { if (Title(h) == t) f = h; return f == IntPtr.Zero; }, IntPtr.Zero); return f; }
   public static string Title(IntPtr h) { var s = new StringBuilder(300); GetWindowText(h, s, 300); return s.ToString(); }
   public static void Keys(params byte[] k) {
     foreach (var x in k) keybd_event(x, 0, 0, UIntPtr.Zero);
@@ -42,7 +45,7 @@ public static class Win {
 "@
 [void][Win]::SetProcessDPIAware()
 New-Item -ItemType Directory -Force $Shots | Out-Null
-$script:failed = @(); $script:n = 0
+$script:failed = @(); $script:pictures = @(); $script:n = 0
 
 function Shot($name) {
   $script:n++
@@ -51,7 +54,11 @@ function Shot($name) {
   $g = [System.Drawing.Graphics]::FromImage($image)
   try { $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size) } catch { Write-Host "  no screenshot: $_" }
   $image.Save((Join-Path (Resolve-Path $Shots) ("{0:d2}-{1}.png" -f $script:n, $name)))
-  $g.Dispose(); $image.Dispose()
+  # A small copy goes in the log too, for whoever can read that but not the attached files.
+  $small = [System.Drawing.Bitmap]::new($image, [int]($b.Width * 0.75), [int]($b.Height * 0.75)); $memory = [System.IO.MemoryStream]::new()
+  $small.Save($memory, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+  $script:pictures += "picture $($script:n)-$name $([Convert]::ToBase64String($memory.ToArray()))"
+  $g.Dispose(); $image.Dispose(); $small.Dispose()
 }
 function Wait-For($seconds, [scriptblock]$test) {
   $until = (Get-Date).AddSeconds($seconds)
@@ -62,9 +69,10 @@ function Check($what, [scriptblock]$test, $seconds = 10) {
   $ok = try { Wait-For $seconds $test } catch { Write-Host "  $_"; $false }
   if ($ok) { Write-Host "ok    $what" } else { Write-Host "FAIL  $what"; $script:failed += $what; Write-Host ([Win]::All()) }
 }
-function Visible($title) { $h = [Win]::FindWindow($null, $title); $h -ne 0 -and [Win]::IsWindowVisible($h) }
+function Visible($title) { $h = [Win]::Titled($title); $h -ne 0 -and [Win]::IsWindowVisible($h) }
 function Rect($h) { $r = [RECT]::new(); [void][Win]::GetWindowRect($h, [ref]$r); $r }
-function Taskbar { [Win]::IsWindowVisible([Win]::FindWindow("Shell_TrayWnd", $null)) }
+function WorkArea { $w = [RECT]::new(); [void][Win]::SystemParametersInfo(48, 0, [ref]$w, 0); $w }
+function Taskbar { [Win]::IsWindowVisible([Win]::Class("Shell_TrayWnd")) }
 function Taskbar-Back { (Taskbar) -and [Win]::AutoHide() -eq $script:autoHideBefore }
 # Is a page drawn there, or just an empty window? Counts colours along the bar.
 function Colours($h) {
@@ -81,7 +89,7 @@ function Start-Gesso {
   Start-Sleep 4
 }
 function Click-In($title, $button) {
-  $root = [System.Windows.Automation.AutomationElement]::FromHandle([Win]::FindWindow($null, $title))
+  $root = [System.Windows.Automation.AutomationElement]::FromHandle([Win]::Titled($title))
   $name = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $button)
   $script:found = $null
   if (-not (Wait-For 15 { $script:found = $root.FindFirst("Descendants", $name); $script:found })) { throw "No '$button' in $title" }
@@ -90,7 +98,7 @@ function Click-In($title, $button) {
 
 Write-Host "Before:`n$([Win]::All())"
 if (-not (Taskbar)) { throw "This machine has no taskbar to test with" }
-$script:autoHideBefore = [Win]::AutoHide(); $script:run = 0
+$script:autoHideBefore = [Win]::AutoHide(); $workBefore = WorkArea; $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $script:run = 0
 Shot "before"
 
 Start-Process $Installer "/S" -Wait
@@ -98,7 +106,7 @@ $exe = "$env:LOCALAPPDATA\Gesso\gesso.exe"
 Check "It installs" { Test-Path $exe }
 
 Start-Gesso
-$bar = [Win]::FindWindow($null, "Gesso bar")
+$bar = [Win]::Titled("Gesso bar")
 Check "The bar has something in it" { (Colours $bar) -gt 12 }
 Check "The widgets show up" { Visible "Gesso widgets" }
 Check "The page reports no trouble" { -not (Get-Content "$Shots/gesso-1.log") } 1
@@ -107,8 +115,10 @@ Shot "started"
 Start-Process notepad
 Check "Notepad opens" { [Win]::Title([Win]::GetForegroundWindow()) -match "Notepad" }
 $notepad = [Win]::GetForegroundWindow(); [void][Win]::ShowWindow($notepad, 3); Start-Sleep 2
-Check "A maximized window stops at the bar" { $w = [RECT]::new(); [void][Win]::SystemParametersInfo(48, 0, [ref]$w, 0); $b = Rect $bar; Write-Host "  work area bottom $($w.B), bar top $($b.T), window bottom $((Rect $notepad).B)"; $w.B -eq $b.T } 3
-Check "Opening the bar didn't take focus" { [Win]::GetForegroundWindow() -eq $notepad } 2
+Check "The bar sits at the bottom" { (Rect $bar).B -eq $screen.Height } 3
+Check "Maximized windows stop at the bar" { (WorkArea).B -eq (Rect $bar).T } 3
+Write-Host "  work area ends at $((WorkArea).B), bar is $((Rect $bar).T) to $((Rect $bar).B), Notepad ends at $((Rect $notepad).B)"
+Check "Notepad still has focus" { [Win]::GetForegroundWindow() -eq $notepad } 2
 Shot "maximized"
 [void][Win]::ShowWindow($notepad, 6)
 
@@ -122,17 +132,19 @@ Check "The launcher closes" { -not (Visible "Gesso launcher") }
 Start-Sleep 2; Shot "opened"
 
 Stop-Process -Name explorer -Force
-Check "Explorer comes back" { [Win]::FindWindow("Shell_TrayWnd", $null) -ne 0 } 30
+Check "Explorer comes back" { [Win]::Class("Shell_TrayWnd") -ne 0 } 30
 Start-Sleep 5
 Check "The taskbar stays hidden after Explorer restarts" { -not (Taskbar) }
+Check "The bar still has its space after Explorer restarts" { (WorkArea).B -eq (Rect $bar).T -and (Rect $bar).B -eq $screen.Height }
 Shot "explorer-restarted"
 
 taskkill /f /pid $gesso.Id | Out-Host
 Check "Force-quitting brings the taskbar back" { Taskbar-Back } 15
+Check "Force-quitting gives back the bar's space" { (WorkArea).B -eq $workBefore.B }
 Start-Sleep 2; Shot "force-quit"
 
 Start-Gesso
-[void][Win]::SendMessage([Win]::FindWindow("GessoWatch", $null), 0x16, 1, 0)
+[void][Win]::SendMessage([Win]::Class("GessoWatch"), 0x16, 1, 0)
 Check "Shutting down Windows brings the taskbar back" { Taskbar-Back }
 taskkill /f /pid $gesso.Id | Out-Host; Start-Sleep 2
 
@@ -151,5 +163,6 @@ Check "Uninstalling brings the taskbar back" { Taskbar-Back } 15
 Start-Sleep 2; Shot "uninstalled"
 
 Get-ChildItem "$Shots/*.log" | ForEach-Object { Write-Host "== $($_.Name)"; Get-Content $_ | Out-Host }
+Write-Host "::group::Small screenshots"; $pictures | Out-Host; Write-Host "::endgroup::"
 if ($failed) { Write-Host "`n$($failed.Count) failed:"; $failed | ForEach-Object { Write-Host "  $_" }; exit 1 }
 Write-Host "`nAll good."
