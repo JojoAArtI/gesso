@@ -1,0 +1,33 @@
+name: Try it on Windows
+# Builds the real installer, installs it, uses it, breaks it, and checks the taskbar comes back.
+# Screenshots and the installer are attached to each run.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "community/**", "*.md"]
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  try:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - uses: Swatinem/rust-cache@v2
+      - run: npm ci
+      - run: npx tauri build
+        working-directory: apps/host
+      - uses: actions/upload-artifact@v7
+        with: { name: installer, path: "target/release/bundle/nsis/*-setup.exe", if-no-files-found: error }
+      - name: Use it
+        timeout-minutes: 12
+        run: ./tests/windows.ps1 -Installer (Get-Item target/release/bundle/nsis/*-setup.exe) -Shots shots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: screenshots, path: shots }

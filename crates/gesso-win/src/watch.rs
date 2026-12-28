@@ -105,7 +105,8 @@ unsafe fn listen(
             0,
             0,
             0,
-            Some(HWND_MESSAGE),
+            // Hidden, but a real window: message-only ones aren't told when Windows shuts down.
+            None,
             None,
             Some(instance),
             None,
@@ -208,6 +209,9 @@ unsafe extern "system" fn on_message(hwnd: HWND, message: u32, w: WPARAM, l: LPA
     match message {
         WM_HOTKEY if w.0 as i32 == LAUNCHER => tell(HostEvent::ToggleLauncher),
         WM_HOTKEY if w.0 as i32 == MANAGER => tell(HostEvent::OpenManager),
+        // Windows is shutting down or signing out. The guard dies along with us, so do its job now,
+        // or the taskbar would still be on auto-hide after a restart.
+        WM_ENDSESSION if w.0 != 0 => taskbar::restore_now(),
         APPS_CHANGED => unsafe { start_once(hwnd, APPS_TIMER, 3_000) },
         WM_TIMER if w.0 == TICK_TIMER => {
             taskbar::tick();

@@ -1,8 +1,8 @@
 //! Hiding the Windows taskbar, and above all bringing it back.
 //!
 //! Hiding means turning on auto-hide, which frees its screen space, and then hiding the window.
-//! The user's own auto-hide choice is written to a file first. Three things restore it:
-//! a normal exit, the guard process if Gesso dies, and `gesso --restore` by hand.
+//! The user's own auto-hide choice is written to a file first. Four things restore it:
+//! a normal exit, Windows shutting down, the guard process if Gesso dies, and `gesso --restore` by hand.
 
 use crate::windows_list::{class_of, find, pid_of};
 use std::path::{Path, PathBuf};
@@ -19,6 +19,8 @@ use windows::Win32::System::Threading::{
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
+/// Where the note is, once we've hidden the taskbar.
+static DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
 static HIDING: AtomicBool = AtomicBool::new(false);
 /// Milliseconds on our own clock. Zero means not peeking.
 static PEEK_UNTIL: AtomicU64 = AtomicU64::new(0);
@@ -63,6 +65,7 @@ pub fn hide(data_dir: &Path) -> std::io::Result<()> {
         std::fs::create_dir_all(data_dir)?;
         std::fs::write(note(data_dir), if auto_hide() { "autohide" } else { "shown" })?;
     }
+    let _ = DATA_DIR.set(data_dir.to_path_buf());
     HIDING.store(true, Ordering::Relaxed);
     set_auto_hide(true);
     show(false);
@@ -76,6 +79,13 @@ pub fn restore(data_dir: &Path) {
         set_auto_hide(was == "autohide");
         show(true);
         let _ = std::fs::remove_file(note(data_dir));
+    }
+}
+
+/// [`restore`], for places that don't know the data folder. Does nothing if we never hid it.
+pub(crate) fn restore_now() {
+    if let Some(data_dir) = DATA_DIR.get() {
+        restore(data_dir);
     }
 }
 
