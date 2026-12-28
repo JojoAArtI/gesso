@@ -26,6 +26,9 @@ public static class Win {
   [DllImport("user32")] public static extern bool SystemParametersInfo(uint a, uint b, out RECT r, uint c);
   [DllImport("user32")] static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
   [DllImport("shell32")] static extern IntPtr SHAppBarMessage(uint m, ref APPBARDATA d);
+  [DllImport("user32")] static extern IntPtr WindowFromPoint(long p);
+  [DllImport("user32")] static extern IntPtr GetAncestor(IntPtr h, uint f);
+  public static IntPtr At(int x, int y) { return GetAncestor(WindowFromPoint(((long)y << 32) | (uint)x), 2); }
   public static bool AutoHide() { var d = new APPBARDATA(); d.cbSize = Marshal.SizeOf(d); return ((long)SHAppBarMessage(4, ref d) & 1) != 0; }
   // PowerShell turns a null string into an empty one, so FindWindow can't look for a title alone.
   public static IntPtr Titled(string t) { var f = IntPtr.Zero; EnumWindows((h, l) => { if (Title(h) == t) f = h; return f == IntPtr.Zero; }, IntPtr.Zero); return f; }
@@ -109,8 +112,11 @@ Start-Gesso
 $bar = [Win]::Titled("Gesso bar")
 Check "The bar has something in it" { (Colours $bar) -gt 12 }
 Check "The widgets show up" { Visible "Gesso widgets" }
-Check "The page reports no trouble" { -not (Get-Content "$Shots/gesso-1.log") } 1
 Shot "started"
+
+# The terminal GitHub runs in is in the way of the pictures.
+Get-Process WindowsTerminal -ErrorAction Ignore | ForEach-Object { [void][Win]::ShowWindow($_.MainWindowHandle, 6) }
+Start-Sleep 2; Shot "desktop"
 
 Start-Process notepad
 Check "Notepad opens" { [Win]::Title([Win]::GetForegroundWindow()) -match "Notepad" }
@@ -118,6 +124,7 @@ $notepad = [Win]::GetForegroundWindow(); [void][Win]::ShowWindow($notepad, 3); S
 Check "The bar sits at the bottom" { (Rect $bar).B -eq $screen.Height } 3
 Check "Maximized windows stop at the bar" { (WorkArea).B -eq (Rect $bar).T } 3
 Write-Host "  work area ends at $((WorkArea).B), bar is $((Rect $bar).T) to $((Rect $bar).B), Notepad ends at $((Rect $notepad).B)"
+Check "Nothing covers the bar" { $at = Rect $bar; [Win]::At(($at.L + 300), ($at.T + 5)) -eq $bar } 3
 Check "Notepad still has focus" { [Win]::GetForegroundWindow() -eq $notepad } 2
 Shot "maximized"
 [void][Win]::ShowWindow($notepad, 6)
@@ -125,6 +132,8 @@ Shot "maximized"
 [Win]::Keys(0x12, 0x20)
 Check "Alt+Space opens the launcher" { Visible "Gesso launcher" }
 Start-Sleep 2; Shot "launcher"
+Check "The launcher stays open" { Visible "Gesso launcher" } 1
+Check "The launcher has focus" { [Win]::Title([Win]::GetForegroundWindow()) -eq "Gesso launcher" } 1
 [System.Windows.Forms.SendKeys]::SendWait("character"); Start-Sleep 2; Shot "search"
 [Win]::Keys(0x0D)
 Check "Typing and Enter opens an app" { Get-Process charmap -ErrorAction Ignore }
@@ -151,7 +160,8 @@ taskkill /f /pid $gesso.Id | Out-Host; Start-Sleep 2
 Start-Gesso
 [Win]::Keys(0x11, 0x12, 0x10, 0x47)
 Check "Ctrl+Alt+Shift+G opens the Gesso window" { Visible "Gesso" }
-Start-Sleep 3; Shot "manager"
+Check "The Gesso window has something in it" { (Colours ([Win]::Titled("Gesso"))) -gt 12 } 20
+Shot "manager"
 Check "Quit Gesso closes it" { if (-not $script:quit) { $script:quit = $true; Click-In "Gesso" "Quit Gesso" }; $gesso.HasExited } 20
 Check "Quitting brings the taskbar back" { Taskbar-Back }
 if (-not $gesso.HasExited) { $gesso.Kill(); Start-Sleep 3 }

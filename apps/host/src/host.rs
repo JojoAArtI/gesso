@@ -52,6 +52,13 @@ impl AppHost {
     pub fn start(&self) {
         self.apply_taskbar(&self.shell.config());
         self.build();
+
+        let me = self.me.clone();
+        std::thread::spawn(move || loop {
+            std::thread::sleep(Duration::from_millis(500));
+            let Some(me) = me.upgrade() else { return };
+            me.on_main(|me| me.hold_bar());
+        });
     }
 
     // ---- Identity ----
@@ -153,10 +160,14 @@ impl AppHost {
             .visible(false)
             .focused(false)
             // The bar never takes focus: the app you were using has to stay the active one.
-            .focusable(name != SurfaceName::Bar)
-            .always_on_top(name != SurfaceName::Widgets)
-            .always_on_bottom(name == SurfaceName::Widgets)
-            .build()?;
+            .focusable(name != SurfaceName::Bar);
+        // One or the other: setting either of these, even to false, clears the other.
+        let window = if name == SurfaceName::Widgets {
+            window.always_on_bottom(true)
+        } else {
+            window.always_on_top(true)
+        }
+        .build()?;
         self.place(name);
 
         let me = self.me.clone();
@@ -166,7 +177,7 @@ impl AppHost {
                 WindowEvent::Focused(false) if name == SurfaceName::Launcher => {
                     if me.is_open(name) {
                         *me.launcher_blurred.lock().unwrap() = Some(Instant::now());
-                        me.set_open(name, false);
+                        me.close_launcher_if_left();
                     }
                 }
                 // Alt+F4 on a surface shouldn't leave you without it.
@@ -175,16 +186,6 @@ impl AppHost {
                     if name == SurfaceName::Launcher {
                         me.set_open(name, false);
                     }
-                }
-                WindowEvent::Moved(_) if name == SurfaceName::Bar => {
-                    // After a moment, so that two programs fighting over a spot can't spin.
-                    let me = me.me.clone();
-                    std::thread::spawn(move || {
-                        std::thread::sleep(Duration::from_millis(50));
-                        if let Some(me) = me.upgrade() {
-                            me.on_main(|me| me.hold_bar());
-                        }
-                    });
                 }
                 WindowEvent::ScaleFactorChanged { .. } => me.on_main(move |me| me.place(name)),
                 _ => {}
@@ -200,6 +201,23 @@ impl AppHost {
             self.set_open(name, true);
         }
         Ok(())
+    }
+
+    /// The launcher closes when you go elsewhere. While it opens, focus also passes between the
+    /// window and the page inside it, which looks the same, so see where it ended up.
+    fn close_launcher_if_left(&self) {
+        let me = self.me.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(80));
+            let Some(me) = me.upgrade() else { return };
+            #[cfg(windows)]
+            if let Some(Ok(hwnd)) = me.window(SurfaceName::Launcher).map(|w| w.hwnd()) {
+                if gesso_win::windows_list::in_front(hwnd.0 as isize) {
+                    return;
+                }
+            }
+            me.set_open(SurfaceName::Launcher, false);
+        });
     }
 
     /// The main screen in logical pixels, and its scale.
@@ -220,16 +238,20 @@ impl AppHost {
         Some((layout::place(name, manifest.surfaces.get(&name)?, bar, screen, height), scale))
     }
 
-    /// Reserving the bar's strip makes Windows push every window out of it, our bar included.
-    /// Put it back when that happens.
+    /// Reserving the bar's strip can make Windows push our own bar out of it. Called twice a
+    /// second to put it back, which is also slow enough not to fight anyone over the spot.
     fn hold_bar(&self) {
         let (Some(window), Some((r, scale))) = (self.window(SurfaceName::Bar), self.spot(SurfaceName::Bar))
         else {
             return;
         };
         let want = LogicalPosition::new(r.x, r.y).to_physical::<i32>(scale);
-        if window.outer_position().is_ok_and(|at| at != want) {
-            let _ = window.set_position(want);
+        match window.outer_position() {
+            Ok(at) if at != want => {
+                eprintln!("gesso: the bar was moved to {},{}, putting it back", at.x, at.y);
+                let _ = window.set_position(want);
+            }
+            _ => {}
         }
     }
 

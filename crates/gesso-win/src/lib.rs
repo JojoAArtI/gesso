@@ -10,7 +10,7 @@ mod sta;
 mod system;
 pub mod taskbar;
 mod watch;
-mod windows_list;
+pub mod windows_list;
 
 use gesso_api::*;
 use gesso_core::backend::*;

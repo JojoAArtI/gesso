@@ -53,7 +53,9 @@ impl Lister {
         unsafe {
             let _ = EnumWindows(Some(each), LPARAM(&mut handles as *mut _ as isize));
         }
-        handles.retain(|h| belongs_on_taskbar(*h));
+        // Of our own windows only the one with a title bar counts, not the surfaces and helpers.
+        let me = unsafe { GetCurrentProcessId() };
+        handles.retain(|h| belongs_on_taskbar(*h) && (pid_of(*h) != me || title(*h) == "Gesso"));
 
         let front = unsafe { GetForegroundWindow() };
         if !front.is_invalid() && pid_of(front) != unsafe { GetCurrentProcessId() } {
@@ -79,6 +81,11 @@ impl Lister {
             })
             .collect()
     }
+}
+
+/// Is this the window being used right now?
+pub fn in_front(hwnd: isize) -> bool {
+    unsafe { GetAncestor(GetForegroundWindow(), GA_ROOT) }.0 as isize == hwnd
 }
 
 /// The rules Windows itself uses to decide what gets a taskbar button.
