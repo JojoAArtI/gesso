@@ -116,13 +116,15 @@ This is the promise that matters most.
 
 ## Still to check on real Windows
 
-The Windows backend compiles for Windows, and reading windows, programs and system load has run under Wine. Wine has no Start menu folder, taskbar or WebView2, so these need a real PC:
+`tests/windows.ps1` runs on every push, on GitHub's Windows Server 2025 machine: one 1024×768 screen at 100% scaling, no sound, battery or Wi-Fi. It installs Gesso, uses the bar and launcher, and checks that the Windows taskbar comes back after quitting, a force-quit, a pretend shutdown message and uninstalling. Screenshots are attached to each run.
 
-- [ ] The Windows taskbar hides, stays hidden after Start opens and Explorer restarts, and comes back after quitting, `taskkill /f`, and uninstalling
+Nobody has reported running it on an everyday Windows 10 or 11 PC yet. Still to check there:
+
+- [ ] The Windows taskbar is normal after really restarting the PC with Gesso open
+- [ ] Opening Start with the Windows key doesn't leave the Windows taskbar showing
 - [ ] An auto-hide setting that was on before is still on afterwards
-- [ ] Maximized windows stop at the bar, at 100%, 150% and 200% scaling
+- [ ] Maximized windows stop at the bar at 125%, 150% and 200% scaling, and with two screens
 - [ ] Clicking the bar doesn't take focus. Clicking the active app minimizes it
-- [ ] Alt+Space opens the launcher with the cursor ready for typing
 - [ ] App list, icons and window matching, for classic and Store apps
 - [ ] The bar hides for full-screen games and videos, and comes back
 - [ ] Widgets stay behind windows. Win+D hides them, which is a known limit
