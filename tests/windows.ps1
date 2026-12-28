@@ -77,9 +77,9 @@ function Rect($h) { $r = [RECT]::new(); [void][Win]::GetWindowRect($h, [ref]$r);
 function WorkArea { $w = [RECT]::new(); [void][Win]::SystemParametersInfo(48, 0, [ref]$w, 0); $w }
 function Taskbar { [Win]::IsWindowVisible([Win]::Class("Shell_TrayWnd")) }
 function Taskbar-Back { (Taskbar) -and [Win]::AutoHide() -eq $script:autoHideBefore }
-# Is a page drawn there, or just an empty window? Counts colours along the bar.
-function Colours($h) {
-  $r = Rect $h; $image = [System.Drawing.Bitmap]::new($r.R - $r.L, $r.B - $r.T)
+# Is a page drawn there, or just an empty window? Counts colours, skipping the title bar and edges.
+function Colours($h, $skip = 0) {
+  $r = Rect $h; $r.L += $skip; $r.T += $skip; $r.R -= $skip; $r.B -= $skip; $image = [System.Drawing.Bitmap]::new($r.R - $r.L, $r.B - $r.T)
   $g = [System.Drawing.Graphics]::FromImage($image); $g.CopyFromScreen($r.L, $r.T, 0, 0, $image.Size)
   $seen = @{}; for ($x = 0; $x -lt $image.Width; $x += 3) { for ($y = 0; $y -lt $image.Height; $y += 6) { $seen[$image.GetPixel($x, $y).ToArgb()] = 1 } }
   $g.Dispose(); $image.Dispose(); $seen.Count
@@ -160,7 +160,8 @@ taskkill /f /pid $gesso.Id | Out-Host; Start-Sleep 2
 Start-Gesso
 [Win]::Keys(0x11, 0x12, 0x10, 0x47)
 Check "Ctrl+Alt+Shift+G opens the Gesso window" { Visible "Gesso" }
-Check "The Gesso window has something in it" { (Colours ([Win]::Titled("Gesso"))) -gt 12 } 20
+Check "The Gesso window has something in it" { (Colours ([Win]::Titled("Gesso")) 50) -gt 12 } 25
+Start-Sleep 1
 Shot "manager"
 Check "Quit Gesso closes it" { if (-not $script:quit) { $script:quit = $true; Click-In "Gesso" "Quit Gesso" }; $gesso.HasExited } 20
 Check "Quitting brings the taskbar back" { Taskbar-Back }
